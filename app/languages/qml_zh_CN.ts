@@ -2003,6 +2003,22 @@
             <translation>7.1.4 环绕声</translation>
         </message>
         <message>
+            <source>Spatial audio</source>
+            <translation>空间音频</translation>
+        </message>
+        <message>
+            <source>Renders surround sound with Apple&apos;s spatial audio on headphones and built-in speakers. Disable it if you don&apos;t want binaural processing, such as with USB or Bluetooth speakers.</source>
+            <translation>在耳机和内置扬声器上，使用 Apple 的空间音频渲染环绕声。如果不需要双耳处理（例如使用 USB 或蓝牙扬声器时），请将其禁用。</translation>
+        </message>
+        <message>
+            <source>Head tracking</source>
+            <translation>头部追踪</translation>
+        </message>
+        <message>
+            <source>Requires supported AirPods or Beats headphones.</source>
+            <translation>需要支持的 AirPods 或 Beats 耳机。</translation>
+        </message>
+        <message>
             <location line="+5"></location>
             <source>Mute host PC speakers while streaming</source>
             <translation>流式传输启动时将主机的扬声器静音</translation>
@@ -2780,7 +2796,39 @@
             <source>You can toggle it at any time while streaming using Ctrl+Alt+Shift+S or Select+L1+R1+X.</source>
             <translation>你可以在任何时候使用 Ctrl + Alt + Shift + S 或选择 + L1 + R1 + X 来切换它。</translation>
         </message>
-    </context>
+        <message>
+        <source>Controlled by Mac keyboard mapping while enabled.</source>
+        <translation>启用 Mac 键盘映射时由该映射控制。</translation>
+    </message>
+    <message>
+        <source>Mac keyboard mapping</source>
+        <translation>Mac 键盘映射</translation>
+    </message>
+    <message>
+        <source>Enable Mac keyboard mapping</source>
+        <translation>启用 Mac 键盘映射</translation>
+    </message>
+    <message>
+        <source>Map Mac keys for all remote hosts. Changes apply to the next stream.</source>
+        <translation>将 Mac 按键映射应用于所有远程主机。更改将在下次串流时生效。</translation>
+    </message>
+    <message>
+        <source>Selecting a key already in use swaps the two mappings.</source>
+        <translation>选择已使用的按键会交换两个映射。</translation>
+    </message>
+    <message>
+        <source>Some macOS shortcuts may require system keyboard capture and may still be handled by macOS.</source>
+        <translation>部分 macOS 快捷键可能需要启用系统键盘捕获，且仍可能由 macOS 处理。</translation>
+    </message>
+    <message>
+        <source>Restore default key mappings</source>
+        <translation>恢复默认按键映射</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>恢复默认</translation>
+    </message>
+</context>
     <context>
         <name>MouseModeStatus</name>
         <message>

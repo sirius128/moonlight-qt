@@ -41,6 +41,13 @@ public:
     };
     Q_ENUM(AudioConfig)
 
+    enum SpatialAudioConfig
+    {
+        SAC_AUTO,
+        SAC_DISABLED
+    };
+    Q_ENUM(SpatialAudioConfig)
+
     enum VideoCodecConfig
     {
         VCC_AUTO,
@@ -313,6 +320,10 @@ public:
     Q_PROPERTY(bool detectNetworkBlocking MEMBER detectNetworkBlocking NOTIFY detectNetworkBlockingChanged)
     Q_PROPERTY(bool showPerformanceOverlay MEMBER showPerformanceOverlay NOTIFY showPerformanceOverlayChanged)
     Q_PROPERTY(AudioConfig audioConfig MEMBER audioConfig NOTIFY audioConfigChanged)
+    Q_PROPERTY(SpatialAudioConfig spatialAudioConfig MEMBER spatialAudioConfig NOTIFY
+                   spatialAudioConfigChanged)
+    Q_PROPERTY(
+        bool spatialHeadTracking MEMBER spatialHeadTracking NOTIFY spatialHeadTrackingChanged)
     Q_PROPERTY(VideoCodecConfig videoCodecConfig READ selectedVideoCodec WRITE setVideoCodecConfig
                    NOTIFY videoCodecConfigChanged)
     Q_PROPERTY(
@@ -406,6 +417,14 @@ public:
                                       bool hostCursorVisible);
     static bool shouldLockPointerRegion(MouseMode mode, PointerRegionLockMode lockMode,
                                         bool defaultFullscreenLock);
+#if defined(Q_OS_MACOS) && defined(Q_PROCESSOR_ARM_64)
+    Q_PROPERTY(
+        bool macKeyMappingEnabled MEMBER macKeyMappingEnabled NOTIFY macKeyMappingEnabledChanged)
+    bool macKeyMappingEnabled;
+    Q_PROPERTY(QString macWindowsKeys MEMBER macWindowsKeys NOTIFY macWindowsKeysChanged)
+    QString macWindowsKeys;
+    static QString defaultMacWindowsKeys() { return QStringLiteral("CWABD"); }
+#endif
     bool absoluteTouchMode;
     bool enableNativeTouchpad;
     DualSenseHapticsMode dualSenseHapticsMode;
@@ -442,6 +461,8 @@ public:
     bool keepAwake;
     int packetSize;
     AudioConfig audioConfig;
+    SpatialAudioConfig spatialAudioConfig;
+    bool spatialHeadTracking;
     VideoCodecConfig videoCodecConfig;
     bool pyrowaveAvailable() const;
     bool pyrowaveForcedByEnvironment() const;
@@ -485,11 +506,17 @@ signals:
     void quitAppAfterChanged();
     void mouseModeChanged();
     void pointerRegionLockModeChanged();
+#if defined(Q_OS_MACOS) && defined(Q_PROCESSOR_ARM_64)
+    void macKeyMappingEnabledChanged();
+    void macWindowsKeysChanged();
+#endif
     void absoluteTouchModeChanged();
     void enableNativeTouchpadChanged();
     void dualSenseHapticsModeChanged();
     void dualSenseBtHapticsGainChanged();
     void audioConfigChanged();
+    void spatialAudioConfigChanged();
+    void spatialHeadTrackingChanged();
     void videoCodecConfigChanged();
     void recommendedBitrateChanged();
     void pyrowaveCompatibilityChanged();

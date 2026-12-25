@@ -1891,6 +1891,22 @@
             <translation>7.1.4サラウンドサウンド</translation>
         </message>
         <message>
+            <source>Spatial audio</source>
+            <translation>空間オーディオ</translation>
+        </message>
+        <message>
+            <source>Renders surround sound with Apple&apos;s spatial audio on headphones and built-in speakers. Disable it if you don&apos;t want binaural processing, such as with USB or Bluetooth speakers.</source>
+            <translation>ヘッドホンと内蔵スピーカーで、サラウンドを Apple の空間オーディオとして再生します。USB や Bluetooth のスピーカーなど、バイノーラル処理が不要な場合は無効にしてください。</translation>
+        </message>
+        <message>
+            <source>Head tracking</source>
+            <translation>ヘッドトラッキング</translation>
+        </message>
+        <message>
+            <source>Requires supported AirPods or Beats headphones.</source>
+            <translation>対応する AirPods または Beats のヘッドホンが必要です。</translation>
+        </message>
+        <message>
             <location line="+5"></location>
             <source>Mute host PC speakers while streaming</source>
             <translation>ストリーミング中にホストPCのスピーカーをミュートする</translation>
@@ -2602,7 +2618,39 @@
             <source>You can toggle it at any time while streaming using Ctrl+Alt+Shift+S or Select+L1+R1+X.</source>
             <translation>ストリーミング中はいつでも、Ctrl+Alt+Shift+SまたはSelect+L1+R1+Xを使用して切り替えることができます。</translation>
         </message>
-    </context>
+        <message>
+        <source>Controlled by Mac keyboard mapping while enabled.</source>
+        <translation>有効になっている間は Mac キーボード マッピングによって制御されます。</translation>
+    </message>
+    <message>
+        <source>Mac keyboard mapping</source>
+        <translation>Macのキーボードマッピング</translation>
+    </message>
+    <message>
+        <source>Enable Mac keyboard mapping</source>
+        <translation>Mac キーボード マッピングを有効にする</translation>
+    </message>
+    <message>
+        <source>Map Mac keys for all remote hosts. Changes apply to the next stream.</source>
+        <translation>すべてのリモート ホストの Mac キーをマップします。変更は次のストリームに適用されます。</translation>
+    </message>
+    <message>
+        <source>Selecting a key already in use swaps the two mappings.</source>
+        <translation>すでに使用されているキーを選択すると、2 つのマッピングが入れ替わります。</translation>
+    </message>
+    <message>
+        <source>Some macOS shortcuts may require system keyboard capture and may still be handled by macOS.</source>
+        <translation>一部の macOS ショートカットはシステム キーボード キャプチャを必要とする場合がありますが、それでも macOS によって処理される場合があります。</translation>
+    </message>
+    <message>
+        <source>Restore default key mappings</source>
+        <translation>デフォルトのキーマッピングを復元する</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>デフォルトに戻す</translation>
+    </message>
+</context>
     <context>
         <name>MouseModeStatus</name>
         <message>

@@ -26,6 +26,8 @@
 #define SER_HOSTAUDIO "hostaudio"
 #define SER_MULTICONT "multicontroller"
 #define SER_AUDIOCFG "audiocfg"
+#define SER_SPATIALAUDIOCFG "spatialaudiocfg"
+#define SER_SPATIALHEADTRACKING "spatialheadtracking"
 #define SER_VIDEOCFG "videocfg"
 #define SER_LEGACY_PYROWAVE "enablepyrowave"
 #define SER_PYROWAVEBITRATE "pyrowavebitrate"
@@ -376,6 +378,17 @@ void StreamingPreferences::reload()
     packetSize = settings.value(SER_PACKETSIZE, 0).toInt();
     swapMouseButtons = settings.value(SER_SWAPMOUSEBUTTONS, false).toBool();
     swapWinAltKeys = settings.value(SER_SWAPWINALTKEYS, false).toBool();
+#if defined(Q_OS_MACOS) && defined(Q_PROCESSOR_ARM_64)
+    macKeyMappingEnabled = settings.value("macKeyMappingEnabled", false).toBool();
+    // Positions are Command, Option, Control, Delete and Fn+Delete.
+    macWindowsKeys = settings.value("macWindowsKeys", defaultMacWindowsKeys()).toString();
+    if (macWindowsKeys.size() != 5 || !macWindowsKeys.left(3).contains('C') ||
+        !macWindowsKeys.left(3).contains('W') || !macWindowsKeys.left(3).contains('A') ||
+        !macWindowsKeys.right(2).contains('B') || !macWindowsKeys.right(2).contains('D')) {
+        macWindowsKeys = defaultMacWindowsKeys();
+    }
+#endif
+
     muteOnFocusLoss = settings.value(SER_MUTEONFOCUSLOSS, false).toBool();
     playbackVolume = qBound(0, settings.value("playbackVolume", 100).toInt(), 100);
     backgroundGamepad = settings.value(SER_BACKGROUNDGAMEPAD, false).toBool();
@@ -416,6 +429,10 @@ void StreamingPreferences::reload()
                                                          static_cast<int>(CaptureSysKeysMode::CSK_OFF)).toInt());
     audioConfig = static_cast<AudioConfig>(settings.value(SER_AUDIOCFG,
                                                   static_cast<int>(AudioConfig::AC_STEREO)).toInt());
+    spatialAudioConfig = static_cast<SpatialAudioConfig>(
+        settings.value(SER_SPATIALAUDIOCFG, static_cast<int>(SpatialAudioConfig::SAC_AUTO))
+            .toInt());
+    spatialHeadTracking = settings.value(SER_SPATIALHEADTRACKING, false).toBool();
     videoCodecConfig = static_cast<VideoCodecConfig>(settings.value(SER_VIDEOCFG,
                                                   static_cast<int>(VideoCodecConfig::VCC_AUTO)).toInt());
     const bool migratePyrowave =
@@ -904,6 +921,8 @@ void StreamingPreferences::save()
     settings.setValue(SER_DETECTNETBLOCKING, detectNetworkBlocking);
     settings.setValue(SER_SHOWPERFOVERLAY, showPerformanceOverlay);
     settings.setValue(SER_AUDIOCFG, static_cast<int>(audioConfig));
+    settings.setValue(SER_SPATIALAUDIOCFG, static_cast<int>(spatialAudioConfig));
+    settings.setValue(SER_SPATIALHEADTRACKING, spatialHeadTracking);
     settings.setValue(SER_HDR, enableHdr);
     settings.setValue(SER_HDRMODE, static_cast<int>(hdrMode));
     settings.setValue(SER_HDRBRIGHTNESSMODE, static_cast<int>(hdrBrightnessMode));
@@ -928,6 +947,11 @@ void StreamingPreferences::save()
     settings.setValue(SER_DEFAULTVER, CURRENT_DEFAULT_VER);
     settings.setValue(SER_SWAPMOUSEBUTTONS, swapMouseButtons);
     settings.setValue(SER_SWAPWINALTKEYS, swapWinAltKeys);
+#if defined(Q_OS_MACOS) && defined(Q_PROCESSOR_ARM_64)
+    settings.setValue("macKeyMappingEnabled", macKeyMappingEnabled);
+    settings.setValue("macWindowsKeys", macWindowsKeys);
+#endif
+
     settings.setValue(SER_MUTEONFOCUSLOSS, muteOnFocusLoss);
     settings.setValue(SER_BACKGROUNDGAMEPAD, backgroundGamepad);
     settings.setValue(SER_GAMEPADUINAVIGATION, m_HasGamepadUiNavigationLaunchOverride
