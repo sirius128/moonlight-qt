@@ -1,8 +1,13 @@
 #include "plvk.h"
+#include "streaming/streamutils.h"
 
 #define PL_LIBAV_IMPLEMENTATION 0
 #include <libplacebo/utils/libav.h>
 
+#include <SDL_syswm.h>
+
+#import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
 
@@ -11,6 +16,78 @@
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_metal.h>
+
+void getMacPhysicalBackingScaleRatio(SDL_Window *window, double *scaleX, double *scaleY)
+{
+    @autoreleasepool {
+        *scaleX = 1.0;
+        *scaleY = 1.0;
+
+        if (window == nullptr || ![NSThread isMainThread]) {
+            return;
+        }
+
+        SDL_SysWMinfo wmInfo;
+        SDL_VERSION(&wmInfo.version);
+        if (!SDL_GetWindowWMInfo(window, &wmInfo) || wmInfo.subsystem != SDL_SYSWM_COCOA) {
+            return;
+        }
+
+        NSWindow *nsWindow = wmInfo.info.cocoa.window;
+        NSScreen *screen = nsWindow != nil ? nsWindow.screen : nil;
+        if (screen == nil) {
+            return;
+        }
+
+        // Direct-to-Display only engages in fullscreen on macOS. In windowed mode,
+        // WindowServer always composites the CAMetalLayer into the virtual backing
+        // store first and then scales it to the physical panel. Reducing drawableSize
+        // below the backing store size in windowed mode forces WindowServer to upscale
+        // the layer before downscaling it, causing jagged edges.
+        const bool isFullscreen =
+            (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0 ||
+            (nsWindow.styleMask & NSWindowStyleMaskFullScreen) != 0 ||
+            (nsWindow.parentWindow != nil &&
+             (nsWindow.parentWindow.styleMask & NSWindowStyleMaskFullScreen) != 0);
+        if (!isFullscreen) {
+            return;
+        }
+
+        CGDirectDisplayID displayId =
+            [[screen deviceDescription][@"NSScreenNumber"] unsignedIntValue];
+        if (displayId == kCGNullDirectDisplay || CGDisplayIsInMirrorSet(displayId)) {
+            return;
+        }
+
+        QSize nativeSize = StreamUtils::getMacNativeDisplaySize(displayId);
+        if (nativeSize.width() <= 0 || nativeSize.height() <= 0) {
+            return;
+        }
+
+        if (qRound(CGDisplayRotation(displayId)) % 180 != 0) {
+            nativeSize.transpose();
+        }
+
+        CGDisplayModeRef currentMode = CGDisplayCopyDisplayMode(displayId);
+        if (currentMode == nullptr) {
+            return;
+        }
+
+        const size_t modeLogicalW = CGDisplayModeGetWidth(currentMode);
+        const size_t modeLogicalH = CGDisplayModeGetHeight(currentMode);
+        const size_t modePixelW = CGDisplayModeGetPixelWidth(currentMode);
+        const size_t modePixelH = CGDisplayModeGetPixelHeight(currentMode);
+        CGDisplayModeRelease(currentMode);
+
+        const bool isHiDpiMode = (modePixelW > modeLogicalW) || (modePixelH > modeLogicalH);
+        if (isHiDpiMode && modePixelW > 0 && modePixelH > 0 &&
+            (modePixelW != static_cast<size_t>(nativeSize.width()) ||
+             modePixelH != static_cast<size_t>(nativeSize.height()))) {
+            *scaleX = static_cast<double>(nativeSize.width()) / static_cast<double>(modePixelW);
+            *scaleY = static_cast<double>(nativeSize.height()) / static_cast<double>(modePixelH);
+        }
+    }
+}
 
 static id<MTLDevice> getVulkanMetalDevice(pl_vulkan vulkan)
 {

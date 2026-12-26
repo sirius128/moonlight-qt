@@ -18,6 +18,8 @@ class PyrowaveSurfaces;
 #endif
 
 #ifdef Q_OS_DARWIN
+void getMacPhysicalBackingScaleRatio(SDL_Window* window, double* scaleX, double* scaleY);
+
 class MetalVulkanTextureFactory {
 public:
     MetalVulkanTextureFactory(pl_vulkan vulkan);
@@ -93,7 +95,11 @@ private:
     AVHWDeviceType m_HwDeviceType;
 
 #ifdef Q_OS_DARWIN
+    void updateMacDrawableScale();
     std::unique_ptr<MetalVulkanTextureFactory> m_MetalTextureFactory;
+    std::atomic<double> m_MacDrawableScaleX{ 1.0 };
+    std::atomic<double> m_MacDrawableScaleY{ 1.0 };
+    std::atomic<bool> m_MacSwapchainResizeNeeded{ false };
 #endif
 
 #ifdef PLVK_USE_DYNAMIC_SWAPCHAIN_DEPTH
@@ -118,6 +124,10 @@ private:
     std::unique_ptr<PyrowaveSurfaces> m_PyrowaveSurfaces;
 #endif
     pl_swapchain m_Swapchain = nullptr;
+#ifdef Q_OS_DARWIN
+    int m_SwapchainWidth = 0;
+    int m_SwapchainHeight = 0;
+#endif
     pl_renderer m_Renderer = nullptr;
     pl_tex m_Textures[PL_MAX_PLANES] = {};
     pl_color_space m_LastColorspace = {};
