@@ -17,6 +17,10 @@ extern "C" {
 #include <libavutil/hwcontext_vulkan.h>
 }
 
+#ifdef Q_OS_DARWIN
+#include <cmath>
+#include <string>
+#endif
 #include <vector>
 #include <set>
 
@@ -494,7 +498,33 @@ bool PlVkRenderer::initialize(PDECODER_PARAMETERS params)
         // Don't let Qt take DRM master from us during SDL_Vulkan_CreateSurface()
         DrmMasterLocker locker;
 
-        if (!SDL_Vulkan_CreateSurface(params->window, m_PlVkInstance->instance, &m_VkSurface)) {
+#ifdef Q_OS_DARWIN
+        std::string prevAutoResizeHint;
+        bool hasPrevAutoResizeHint = false;
+        if (!params->testOnly) {
+            if (const char *prev = SDL_GetHint("SDL_VIDEO_METAL_AUTO_RESIZE_DRAWABLE")) {
+                prevAutoResizeHint = prev;
+                hasPrevAutoResizeHint = true;
+            }
+            SDL_SetHint("SDL_VIDEO_METAL_AUTO_RESIZE_DRAWABLE", "0");
+            updateMacDrawableScale();
+        }
+#endif
+
+        bool createdSurface =
+            SDL_Vulkan_CreateSurface(params->window, m_PlVkInstance->instance, &m_VkSurface);
+
+#ifdef Q_OS_DARWIN
+        if (!params->testOnly) {
+            if (hasPrevAutoResizeHint) {
+                SDL_SetHint("SDL_VIDEO_METAL_AUTO_RESIZE_DRAWABLE", prevAutoResizeHint.c_str());
+            } else {
+                SDL_SetHint("SDL_VIDEO_METAL_AUTO_RESIZE_DRAWABLE", "1");
+            }
+        }
+#endif
+
+        if (!createdSurface) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                          "SDL_Vulkan_CreateSurface() failed: %s",
                          SDL_GetError());
@@ -661,6 +691,9 @@ bool PlVkRenderer::createSwapchain(int depth)
     vkSwapchainParams.surface = m_VkSurface;
     vkSwapchainParams.present_mode = m_VkPresentMode;
     vkSwapchainParams.swapchain_depth = depth;
+#ifdef Q_OS_DARWIN
+    vkSwapchainParams.allow_suboptimal = true;
+#endif
 #if PL_API_VER >= 338
     vkSwapchainParams.disable_10bit_sdr = true; // Some drivers don't dither 10-bit SDR output correctly
 #endif
@@ -678,6 +711,10 @@ bool PlVkRenderer::createSwapchain(int depth)
     }
 
     m_SwapchainDepth = depth;
+#ifdef Q_OS_DARWIN
+    m_SwapchainWidth = 0;
+    m_SwapchainHeight = 0;
+#endif
     return true;
 }
 
@@ -952,10 +989,35 @@ void PlVkRenderer::waitToRender()
     // Handle the swapchain being resized
     int vkDrawableW, vkDrawableH;
     SDL_Vulkan_GetDrawableSize(m_Window, &vkDrawableW, &vkDrawableH);
+#ifdef Q_OS_DARWIN
+    const double scaleX = m_MacDrawableScaleX.load(std::memory_order_relaxed);
+    const double scaleY = m_MacDrawableScaleY.load(std::memory_order_relaxed);
+    if (scaleX > 0.0 && scaleY > 0.0 && (scaleX != 1.0 || scaleY != 1.0)) {
+        vkDrawableW = static_cast<int>(std::lround(vkDrawableW * scaleX));
+        vkDrawableH = static_cast<int>(std::lround(vkDrawableH * scaleY));
+    }
+    // Only call pl_swapchain_resize() when the target extent actually changes.
+    // On macOS scaled HiDPI modes, MoltenVK reports VK_SUBOPTIMAL_KHR because
+    // drawableSize (physical panel resolution) intentionally differs from
+    // bounds * contentsScale (virtual backing store). Even with allow_suboptimal
+    // enabled, libplacebo's vk_sw_resize() unconditionally recreates the swapchain
+    // whenever the suboptimal flag is set.
+    const bool forceResize = m_MacSwapchainResizeNeeded.exchange(false, std::memory_order_relaxed);
+    if (forceResize || vkDrawableW != m_SwapchainWidth || vkDrawableH != m_SwapchainHeight) {
+        if (!pl_swapchain_resize(m_Swapchain, &vkDrawableW, &vkDrawableH)) {
+            // Swapchain (re)creation can fail if the window is occluded
+            m_MacSwapchainResizeNeeded.store(true, std::memory_order_relaxed);
+            return;
+        }
+        m_SwapchainWidth = vkDrawableW;
+        m_SwapchainHeight = vkDrawableH;
+    }
+#else
     if (!pl_swapchain_resize(m_Swapchain, &vkDrawableW, &vkDrawableH)) {
         // Swapchain (re)creation can fail if the window is occluded
         return;
     }
+#endif
 
     // Get the next swapchain buffer for rendering. If this fails, renderFrame()
     // will try again.
@@ -1369,10 +1431,40 @@ void PlVkRenderer::notifyOverlayUpdated(Overlay::OverlayType type)
     SDL_AtomicUnlock(&m_OverlayLock);
 }
 
+#ifdef Q_OS_DARWIN
+void PlVkRenderer::updateMacDrawableScale()
+{
+    double scaleX = 1.0;
+    double scaleY = 1.0;
+    getMacPhysicalBackingScaleRatio(m_Window, &scaleX, &scaleY);
+
+    const double oldX = m_MacDrawableScaleX.exchange(scaleX, std::memory_order_relaxed);
+    const double oldY = m_MacDrawableScaleY.exchange(scaleY, std::memory_order_relaxed);
+    if (std::abs(scaleX - oldX) > 1e-6 || std::abs(scaleY - oldY) > 1e-6) {
+        int rawW = 0, rawH = 0;
+        SDL_Vulkan_GetDrawableSize(m_Window, &rawW, &rawH);
+        SDL_LogInfo(
+            SDL_LOG_CATEGORY_APPLICATION,
+            "Updated macOS Vulkan drawable scale: backing %dx%d -> target %dx%d (ratio %.4fx%.4f)",
+            rawW, rawH, static_cast<int>(std::lround(rawW * scaleX)),
+            static_cast<int>(std::lround(rawH * scaleY)), scaleX, scaleY);
+    }
+}
+#endif
+
 bool PlVkRenderer::notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO info)
 {
     // We can transparently handle size and display changes
-    return !(info->stateChangeFlags & ~(WINDOW_STATE_CHANGE_SIZE | WINDOW_STATE_CHANGE_DISPLAY));
+    if (info->stateChangeFlags & ~(WINDOW_STATE_CHANGE_SIZE | WINDOW_STATE_CHANGE_DISPLAY)) {
+        return false;
+    }
+
+#ifdef Q_OS_DARWIN
+    updateMacDrawableScale();
+    m_MacSwapchainResizeNeeded.store(true, std::memory_order_relaxed);
+#endif
+
+    return true;
 }
 
 int PlVkRenderer::getRendererAttributes()
